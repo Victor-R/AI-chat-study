@@ -8,6 +8,10 @@ type Message = {
   text: string;
 };
 
+type Reply = {
+  reply: string;
+};
+
 export default function IndexPage() {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -31,9 +35,9 @@ export default function IndexPage() {
     setLoading(true);
 
     try {
-      const response = await api.post("/chat", { message: trimmed });
-      const reply = response?.data?.reply ?? "(no reply)";
-      setMessages((m) => [...m, { role: "assistant", text: reply }]);
+      const response = await api.post<Reply>("/chat", { message: trimmed });
+      const assistantMessage = response.data.reply;
+      setMessages((m) => [...m, { role: "assistant", text: assistantMessage }]);
       console.log(response.data);
     } catch (error) {
       console.error("Error calling /chat:", error);
@@ -52,8 +56,8 @@ export default function IndexPage() {
   return (
     <DefaultLayout>
       <section className="flex flex-col items-center justify-center gap-4 py-8 md:py-10">
-        <div className="w-full max-w-2xl h-[60vh] rounded-lg overflow-hidden flex flex-col">
-          <div ref={listRef} className="p-4 flex-1 overflow-auto bg-slate-900">
+        <div className="w-full h-[60vh] rounded-lg overflow-hidden flex flex-col">
+          <div ref={listRef} className="p-4 h-full flex-1 overflow-auto bg-slate-900">
             <div className="flex flex-col gap-3">
               {messages.map((m, i) => (
                 <div

@@ -2,23 +2,13 @@ from fastapi import FastAPI, Request
 from pydantic import BaseModel
 from dotenv import load_dotenv
 import os
-from openai import OpenAI
+from transformers import pipeline, AutoTokenizer, AutoModelForCausalLM
 from fastapi.middleware.cors import CORSMiddleware
-from azure.ai.inference import ChatCompletionsClient
-from azure.ai.inference.models import SystemMessage, UserMessage
-from azure.core.credentials import AzureKeyCredential
 
 load_dotenv()
 
-endpoint = "https://models.github.ai/inference"
-model = "openai/gpt-4o"
-token = os.getenv("GITHUB_TOKEN")
-
-llm = ChatCompletionsClient(
-    endpoint=endpoint,
-    credential=AzureKeyCredential(token),
-)
-# OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+# Update to use DeepSeek model
+pipe = pipeline("text-generation", model="Qwen/Qwen3-1.7B", device=0, max_new_tokens=512, temperature=0.7, top_p=0.9, top_k=50, repetition_penalty=1.2)
 
 app = FastAPI()
 
@@ -36,12 +26,22 @@ class ChatRequest(BaseModel):
 
 @app.post("/chat")
 async def chat_endpoint(chat: ChatRequest):
-    response = llm.complete(
-        messages=[
-            SystemMessage(content="You are a helpful assistant."),
-            UserMessage(content=chat.message)
-        ],
-        model=model
-    )
+    messages = [
+        {"role": "system", "content": "You are a friendly and helpful assistant. Respond directly and clearly to the user's message."},
+        {"role": "user", "content": chat.message},
+    ]
+    response = pipe(messages)
 
-    return {"reply": response.choices[0].message["content"] }
+    print(response)
+
+    assistant_reply = response[0]['generated_text'][-1]['content']
+
+    assistant_reply = assistant_reply.split('</think>', 1)[-1].strip()
+
+
+           
+    return {"reply": assistant_reply}
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)
